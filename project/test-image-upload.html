@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prueba de Subida de Imágenes</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+
+        .status.checking {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+
+        .status.online {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status.offline {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .form-group {
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        input[type="text"],
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus,
+        select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .file-input-wrapper input[type=file] {
+            position: absolute;
+            left: -9999px;
+        }
+
+        .file-input-label {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px;
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: #f8f9ff;
+        }
+
+        .file-input-label:hover {
+            border-color: #764ba2;
+            background: #f0f1ff;
+        }
+
+        .file-input-label.has-file {
+            border-color: #28a745;
+            background: #d4edda;
+        }
+
+        .preview-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        .preview-image {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        button:hover:not(:disabled) {
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 10px;
+            word-break: break-all;
+        }
+
+        .result.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .result.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .result strong {
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .result pre {
+            background: rgba(0,0,0,0.05);
+            padding: 10px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+
+        .uploaded-image {
+            margin-top: 15px;
+            max-width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🖼️ Prueba de Servidor de Imágenes</h1>
+        <p class="subtitle">Verifica la conexión y sube imágenes al servidor Linux</p>
+
+        <div id="status" class="status checking">
+            ⏳ Verificando conexión con el servidor...
+        </div>
+
+        <form id="uploadForm">
+            <div class="form-group">
+                <label for="imageType">Tipo de imagen:</label>
+                <select id="imageType" required>
+                    <option value="product">Producto</option>
+                    <option value="brand">Marca</option>
+                    <option value="company">Empresa</option>
+                    <option value="user">Usuario</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="imageId">ID (único):</label>
+                <input type="text" id="imageId" placeholder="Ej: test-123" required>
+            </div>
+
+            <div class="form-group">
+                <label>Selecciona una imagen:</label>
+                <div class="file-input-wrapper">
+                    <input type="file" id="imageFile" accept="image/jpeg,image/png,image/webp" required>
+                    <label for="imageFile" class="file-input-label" id="fileLabel">
+                        📁 Haz clic para seleccionar imagen
+                        <br><small>JPEG, PNG o WebP</small>
+                    </label>
+                </div>
+                <div id="previewContainer" class="preview-container" style="display: none;">
+                    <img id="preview" class="preview-image">
+                </div>
+            </div>
+
+            <button type="submit" id="submitBtn">
+                📤 Subir Imagen
+            </button>
+        </form>
+
+        <div id="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        const API_URL = 'http://192.168.1.82/api/images';
+        const statusDiv = document.getElementById('status');
+        const form = document.getElementById('uploadForm');
+        const fileInput = document.getElementById('imageFile');
+        const fileLabel = document.getElementById('fileLabel');
+        const previewContainer = document.getElementById('previewContainer');
+        const preview = document.getElementById('preview');
+        const resultDiv = document.getElementById('result');
+        const submitBtn = document.getElementById('submitBtn');
+
+        // Verificar conexión al cargar
+        async function checkConnection() {
+            try {
+                const response = await fetch(`${API_URL}/health`, {
+                    method: 'GET',
+                    mode: 'cors'
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    statusDiv.className = 'status online';
+                    statusDiv.innerHTML = `
+                        ✅ <strong>Servidor conectado</strong><br>
+                        <small>Base Path: ${data.basePath}</small><br>
+                        <small>Public URL: ${data.publicUrl}</small>
+                    `;
+                } else {
+                    throw new Error('Respuesta no válida');
+                }
+            } catch (error) {
+                statusDiv.className = 'status offline';
+                statusDiv.innerHTML = `
+                    ❌ <strong>No se puede conectar al servidor</strong><br>
+                    <small>${error.message}</small><br>
+                    <small>Asegúrate de que el servidor esté corriendo en ${API_URL}</small>
+                `;
+                submitBtn.disabled = true;
+            }
+        }
+
+        // Preview de imagen
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                fileLabel.classList.add('has-file');
+                fileLabel.innerHTML = `
+                    ✓ ${file.name}
+                    <br><small>${(file.size / 1024 / 1024).toFixed(2)} MB</small>
+                `;
+
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    preview.src = e.target.result;
+                    previewContainer.style.display = 'block';
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Enviar formulario
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const file = fileInput.files[0];
+            const type = document.getElementById('imageType').value;
+            const id = document.getElementById('imageId').value;
+
+            if (!file) {
+                alert('Por favor selecciona una imagen');
+                return;
+            }
+
+            // Crear FormData
+            const formData = new FormData();
+            formData.append('image', file);
+            formData.append('type', type);
+            formData.append('id', id);
+
+            // Deshabilitar botón
+            submitBtn.disabled = true;
+            submitBtn.textContent = '⏳ Subiendo...';
+            resultDiv.style.display = 'none';
+
+            try {
+                const response = await fetch(`${API_URL}/upload`, {
+                    method: 'POST',
+                    body: formData,
+                    mode: 'cors'
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    resultDiv.className = 'result success';
+                    resultDiv.innerHTML = `
+                        <strong>✅ Imagen subida exitosamente</strong>
+                        <p><strong>URL pública:</strong></p>
+                        <a href="${data.url}" target="_blank">${data.url}</a>
+                        <p><strong>Detalles:</strong></p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                        <img src="${data.url}" class="uploaded-image" alt="Imagen subida">
+                    `;
+                } else {
+                    throw new Error(data.error || 'Error desconocido');
+                }
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.innerHTML = `
+                    <strong>❌ Error al subir imagen</strong>
+                    <p>${error.message}</p>
+                    <small>Verifica que el servidor esté corriendo y configurado correctamente.</small>
+                `;
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '📤 Subir Imagen';
+                resultDiv.style.display = 'block';
+            }
+        });
+
+        // Verificar conexión al cargar
+        checkConnection();
+    </script>
+</body>
+</html>
