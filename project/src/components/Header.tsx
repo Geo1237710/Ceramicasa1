@@ -4,6 +4,7 @@ import { signOut } from '../lib/auth';
 import SearchDropdown from './SearchDropdown';
 import MassPriceUpdateModal from './MassPriceUpdateModal';
 import PriceReviewModal from './PriceReviewModal';
+import type { SearchFilters } from '../lib/products';
 
 interface HeaderProps {
   mode?: 'admin' | 'public';
@@ -16,6 +17,11 @@ interface HeaderProps {
   globalSearchTerm: string;
   onGlobalSearchChange: (term: string) => void;
   globalSearchResults: any[];
+  isSearching?: boolean;
+  brands?: Array<{ id: string; name: string }>;
+  medidas?: string[];
+  searchFilters?: SearchFilters;
+  onSearchFiltersChange?: (filters: SearchFilters) => void;
 }
 
 const Header: React.FC<HeaderProps> = ({
@@ -28,7 +34,12 @@ const Header: React.FC<HeaderProps> = ({
   onBarcodeScan,
   globalSearchTerm,
   onGlobalSearchChange,
-  globalSearchResults
+  globalSearchResults,
+  isSearching,
+  brands,
+  medidas,
+  searchFilters,
+  onSearchFiltersChange
 }) => {
   const [showUserMenu, setShowUserMenu] = React.useState(false);
   const [showPriceUpdateModal, setShowPriceUpdateModal] = React.useState(false);
@@ -64,6 +75,11 @@ const Header: React.FC<HeaderProps> = ({
           searchTerm={globalSearchTerm}
           onSearchChange={onGlobalSearchChange}
           searchResults={globalSearchResults}
+          isSearching={isSearching}
+          brands={brands}
+          medidas={medidas}
+          filters={searchFilters}
+          onFiltersChange={onSearchFiltersChange}
           onProductSelect={onProductSelect}
           onBarcodeScan={onBarcodeScan}
         />

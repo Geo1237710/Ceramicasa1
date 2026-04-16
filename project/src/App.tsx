@@ -3,8 +3,8 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { X, LogIn } from 'lucide-react';
 import LoginForm from './LoginForm';
 import StaffLoginForm from './components/StaffLoginForm';
-import Header from './components/Header';
 import PublicHeader from './components/PublicHeader';
+import AdminLayout from './components/AdminLayout';
 import BrandCatalog from './pages/BrandCatalog';
 import BrandProducts from './pages/BrandProducts';
 import VirtualLabel from './pages/VirtualLabel';
@@ -16,7 +16,9 @@ import TicketDesignModal from './components/TicketDesignModal';
 import { useQuotation } from './hooks/useQuotation';
 import { useNotification } from './hooks/useNotification';
 import { getCurrentUser } from './lib/auth';
-import { searchProductsGlobal, searchProductByBarcode } from './lib/products';
+import { searchProductsGlobal, searchProductByBarcode, searchProductsFiltered, getDistinctMedidas } from './lib/products';
+import type { SearchFilters } from './lib/products';
+import { getBrands } from './lib/brands';
 
 function App() {
   const [user, setUser] = useState<any>(null);
@@ -30,6 +32,10 @@ function App() {
   const [isTicketDesignOpen, setIsTicketDesignOpen] = useState(false);
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
   const [globalSearchResults, setGlobalSearchResults] = useState<any[]>([]);
+  const [searchFilters, setSearchFilters] = useState<SearchFilters>({ brandId: null, medida: null, precioMin: null, precioMax: null });
+  const [allBrands, setAllBrands] = useState<Array<{ id: string; name: string }>>([]);
+  const [allMedidas, setAllMedidas] = useState<string[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
 
   const { quotation, addProduct } = useQuotation();
   const { notification, showNotification, hideNotification } = useNotification();
@@ -55,36 +61,42 @@ function App() {
     checkAuthentication();
   }, []);
 
-  // Búsqueda global en tiempo real
+  // Load brands and medidas for search filters
   React.useEffect(() => {
-    const performGlobalSearch = async () => {
-      if (!globalSearchTerm.trim() || globalSearchTerm.length < 2) {
-        setGlobalSearchResults([]);
-        return;
-      }
+    getBrands(false)
+      .then(brands => setAllBrands(brands.map(b => ({ id: b.id, name: b.name }))))
+      .catch(() => {});
+    getDistinctMedidas()
+      .then(setAllMedidas)
+      .catch(() => {});
+  }, []);
 
+  // Unified search: reacts to both text and filter changes
+  React.useEffect(() => {
+    const hasText = globalSearchTerm.trim().length >= 2;
+    const hasFilters = !!(searchFilters.brandId || searchFilters.medida || searchFilters.precioMin != null || searchFilters.precioMax != null);
+
+    if (!hasText && !hasFilters) {
+      setGlobalSearchResults([]);
+      setIsSearching(false);
+      return;
+    }
+
+    setIsSearching(true);
+    const timeoutId = setTimeout(async () => {
       try {
-        console.log('Performing global search:', globalSearchTerm);
-
-        // Ejecutar diagnóstico completo si se busca "4061"
-        if (globalSearchTerm.trim() === '4061') {
-          const { diagnosticProductSearch } = await import('./lib/products');
-          const diagnostic = await diagnosticProductSearch();
-          console.log('=== FULL DIAGNOSTIC RESULT ===', diagnostic);
-        }
-
-        const results = await searchProductsGlobal(globalSearchTerm, 50, false);
-        console.log('Global search results:', results);
+        const results = await searchProductsFiltered(globalSearchTerm, searchFilters, 50);
         setGlobalSearchResults(results);
       } catch (error) {
-        console.error('Error in global search:', error);
+        console.error('Error in search:', error);
         setGlobalSearchResults([]);
+      } finally {
+        setIsSearching(false);
       }
-    };
+    }, 300);
 
-    const timeoutId = setTimeout(performGlobalSearch, 300);
     return () => clearTimeout(timeoutId);
-  }, [globalSearchTerm]);
+  }, [globalSearchTerm, searchFilters]);
 
   // Listen for product added to quotation events
   React.useEffect(() => {
@@ -159,6 +171,10 @@ function App() {
     setGlobalSearchTerm(term);
   };
 
+  const handleSearchFiltersChange = (filters: SearchFilters) => {
+    setSearchFilters(filters);
+  };
+
   const handleBarcodeScan = React.useCallback(
     async (term: string) => {
       if (!term.trim()) return;
@@ -201,37 +217,71 @@ function App() {
         <Route path="/*" element={
           !isStaffAuthenticated ? (
             <StaffLoginForm onLoginSuccess={handleStaffLoginSuccess} />
-          ) : (
-            <div className="min-h-screen bg-gradient-premium">
-              {/* Renderizar header según el estado de autenticación */}
-              {user ? (
-                <Header
-                  user={user}
-                  onLogout={handleLogout}
-                  onOpenTicketConfig={() => setIsTicketDesignOpen(true)}
-                  onProductSelect={handleProductSelect}
-                  onBarcodeScan={handleBarcodeScan}
-                  globalSearchTerm={globalSearchTerm}
-                  onGlobalSearchChange={handleGlobalSearchChange}
-                  globalSearchResults={globalSearchResults}
-                />
-              ) : (
-                <PublicHeader
-                  onShowLogin={handleShowLogin}
-                  onProductSelect={handleProductSelect}
-                  onBarcodeScan={handleBarcodeScan}
-                  globalSearchTerm={globalSearchTerm}
-                  onGlobalSearchChange={handleGlobalSearchChange}
-                  globalSearchResults={globalSearchResults}
-                />
-              )}
-
+          ) : user ? (
+            /* ── Admin mode: dark glassmorphism layout ── */
+            <AdminLayout
+              user={user}
+              onLogout={handleLogout}
+              onOpenTicketConfig={() => setIsTicketDesignOpen(true)}
+              onProductSelect={handleProductSelect}
+              onBarcodeScan={handleBarcodeScan}
+              globalSearchTerm={globalSearchTerm}
+              onGlobalSearchChange={handleGlobalSearchChange}
+              globalSearchResults={globalSearchResults}
+              isSearching={isSearching}
+              brands={allBrands}
+              medidas={allMedidas}
+              searchFilters={searchFilters}
+              onSearchFiltersChange={handleSearchFiltersChange}
+            >
               <Routes>
-                <Route path="/" element={<BrandCatalog isAdmin={!!user} globalSearchTerm={globalSearchTerm} globalSearchResults={globalSearchResults} onProductSelect={handleProductSelect} />} />
-                <Route path="/brand/:brandId" element={<BrandProducts isAdmin={!!user} globalSearchTerm={globalSearchTerm} globalSearchResults={globalSearchResults} />} />
+                <Route path="/" element={<BrandCatalog isAdmin />} />
+                <Route path="/brand/:brandId" element={<BrandProducts isAdmin />} />
               </Routes>
 
-              {/* Login Modal */}
+              {/* Shared overlays (inherit dark theme via .theme-formal ancestor) */}
+              <ProductTechnicalSheet
+                isOpen={isTechnicalSheetOpen}
+                onClose={handleCloseTechnicalSheet}
+                product={selectedProduct}
+                brandName={selectedProductBrand}
+                isAdmin
+                onEdit={(product) => {
+                  console.log('Edit product from technical sheet:', product);
+                }}
+              />
+              <QuotationFloatingButton onClick={handleOpenQuotation} />
+              <QuotationPanel isOpen={isQuotationPanelOpen} onClose={handleCloseQuotation} />
+              <TicketDesignModal isOpen={isTicketDesignOpen} onClose={() => setIsTicketDesignOpen(false)} />
+              <NotificationToast
+                message={notification.message}
+                type={notification.type}
+                isVisible={notification.isVisible}
+                onClose={hideNotification}
+              />
+            </AdminLayout>
+          ) : (
+            /* ── Public mode: light theme (unchanged) ── */
+            <div className="min-h-screen bg-gradient-premium">
+              <PublicHeader
+                onShowLogin={handleShowLogin}
+                onProductSelect={handleProductSelect}
+                onBarcodeScan={handleBarcodeScan}
+                globalSearchTerm={globalSearchTerm}
+                onGlobalSearchChange={handleGlobalSearchChange}
+                globalSearchResults={globalSearchResults}
+                isSearching={isSearching}
+                brands={allBrands}
+                medidas={allMedidas}
+                searchFilters={searchFilters}
+                onSearchFiltersChange={handleSearchFiltersChange}
+              />
+
+              <Routes>
+                <Route path="/" element={<BrandCatalog isAdmin={false} />} />
+                <Route path="/brand/:brandId" element={<BrandProducts isAdmin={false} />} />
+              </Routes>
+
               {showLoginModal && (
                 <div className="fixed inset-0 bg-neutral-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 sm:p-6 md:p-8">
                   <div className="bg-white rounded-xl sm:rounded-2xl shadow-2xl w-full max-w-sm sm:max-w-md mx-4 overflow-hidden relative">
@@ -246,34 +296,15 @@ function App() {
                 </div>
               )}
 
-              {/* Product Technical Sheet Modal */}
               <ProductTechnicalSheet
                 isOpen={isTechnicalSheetOpen}
                 onClose={handleCloseTechnicalSheet}
                 product={selectedProduct}
                 brandName={selectedProductBrand}
-                isAdmin={!!user}
-                onEdit={user ? (product) => {
-                  console.log('Edit product from technical sheet:', product);
-                } : undefined}
+                isAdmin={false}
               />
-
-              {/* Quotation Floating Button */}
               <QuotationFloatingButton onClick={handleOpenQuotation} />
-
-              {/* Quotation Panel */}
-              <QuotationPanel
-                isOpen={isQuotationPanelOpen}
-                onClose={handleCloseQuotation}
-              />
-
-              {/* Ticket design config (admin) */}
-              <TicketDesignModal
-                isOpen={isTicketDesignOpen}
-                onClose={() => setIsTicketDesignOpen(false)}
-              />
-
-              {/* Notification Toast */}
+              <QuotationPanel isOpen={isQuotationPanelOpen} onClose={handleCloseQuotation} />
               <NotificationToast
                 message={notification.message}
                 type={notification.type}

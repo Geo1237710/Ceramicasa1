@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Filter, Upload, Plus, MoreHorizontal, Settings, ChevronLeft, ChevronRight, Search, X, Image, FileText } from 'lucide-react';
+import { ArrowLeft, Upload, Plus, MoreHorizontal, Settings, ChevronLeft, ChevronRight, Image, FileText } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
 import AddProductModal from '../components/AddProductModal';
 import MassImportModal from '../components/MassImportModal';
@@ -16,11 +16,9 @@ import { generateAllLabelsWord } from '../lib/generate-labels';
 
 interface BrandProductsProps {
   isAdmin: boolean;
-  globalSearchTerm: string;
-  globalSearchResults: any[];
 }
 
-const BrandProducts: React.FC<BrandProductsProps> = ({ isAdmin, globalSearchTerm, globalSearchResults }) => {
+const BrandProducts: React.FC<BrandProductsProps> = ({ isAdmin }) => {
   const { brandId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -43,22 +41,12 @@ const BrandProducts: React.FC<BrandProductsProps> = ({ isAdmin, globalSearchTerm
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const productsPerPage = 6; // Exactamente 6 productos por página
 
-  // Filtrar productos basado en búsqueda global
-  const displayProducts = React.useMemo(() => {
-    if (!globalSearchTerm.trim()) {
-      return products;
-    }
-    
-    // Si hay búsqueda global, filtrar productos de esta marca que coincidan
-    const brandProducts = globalSearchResults.filter(product => product.marca_id === brandId);
-    console.log('Filtered products for this brand:', brandProducts.length);
-    return brandProducts;
-  }, [globalSearchTerm, globalSearchResults, products, brandId]);
+  const displayProducts = products;
   // Calcular productos para la página actual
   const totalPages = Math.ceil(displayProducts.length / productsPerPage);
   const startIndex = (currentPage - 1) * productsPerPage;
   const endIndex = startIndex + productsPerPage;
-  const currentProducts = globalSearchTerm.trim() ? displayProducts : displayProducts.slice(startIndex, endIndex);
+  const currentProducts = displayProducts.slice(startIndex, endIndex);
 
   // Función para destacar un producto
   const highlightProduct = (productId: string) => {
@@ -474,8 +462,8 @@ const BrandProducts: React.FC<BrandProductsProps> = ({ isAdmin, globalSearchTerm
           </div>
         ) : (
           <h2 className="text-xl sm:text-2xl md:text-3xl font-semibold text-neutral-900" style={{ fontFamily: 'Playfair Display, serif' }}>
-            {globalSearchTerm ? `Resultados para "${globalSearchTerm}" (${displayProducts.length})` : `Productos (${products.length})`}
-            {!globalSearchTerm && totalPages > 1 && ` - Página ${currentPage} de ${totalPages}`}
+            Productos ({products.length})
+            {totalPages > 1 && ` - Página ${currentPage} de ${totalPages}`}
           </h2>
         )}
         {isAdmin && (
@@ -508,22 +496,15 @@ const BrandProducts: React.FC<BrandProductsProps> = ({ isAdmin, globalSearchTerm
       ) : displayProducts.length === 0 ? (
         <div className="text-center py-16 sm:py-24 md:py-32 px-4">
           <div className="w-24 h-24 sm:w-32 sm:h-32 md:w-40 md:h-40 mx-auto bg-gradient-to-br from-neutral-100 to-neutral-200 rounded-2xl sm:rounded-3xl flex items-center justify-center mb-8 sm:mb-12 shadow-premium">
-            {globalSearchTerm ? (
-              <Search className="w-8 h-8 sm:w-12 sm:h-12 md:w-16 md:h-16 text-neutral-400" />
-            ) : (
-              <Plus className="w-8 h-8 sm:w-12 sm:h-12 md:w-16 md:h-16 text-neutral-400" />
-            )}
+            <Plus className="w-8 h-8 sm:w-12 sm:h-12 md:w-16 md:h-16 text-neutral-400" />
           </div>
           <h3 className="text-xl sm:text-2xl md:text-3xl font-semibold text-neutral-900 mb-4 sm:mb-6" style={{ fontFamily: 'Playfair Display, serif' }}>
-            {globalSearchTerm ? `No se encontraron productos para "${globalSearchTerm}"` : (isAdmin ? 'No hay productos' : 'Sin productos disponibles')}
+            {isAdmin ? 'No hay productos' : 'Sin productos disponibles'}
           </h3>
           <p className="text-neutral-500 mb-8 sm:mb-12 text-base sm:text-lg md:text-xl max-w-md mx-auto leading-relaxed">
-            {globalSearchTerm 
-              ? `No hay productos que coincidan con "${globalSearchTerm}". Intenta con otros términos de búsqueda.`
-              : (isAdmin ? 'Comienza agregando tu primer producto a esta marca.' : 'Esta marca no tiene productos disponibles en este momento.')
-            }
+            {isAdmin ? 'Comienza agregando tu primer producto a esta marca.' : 'Esta marca no tiene productos disponibles en este momento.'}
           </p>
-          {isAdmin && !globalSearchTerm && (
+          {isAdmin && (
             <button
               onClick={handleAddProduct}
               className="btn-primary space-x-2 sm:space-x-4 hover-lift"
@@ -569,7 +550,7 @@ const BrandProducts: React.FC<BrandProductsProps> = ({ isAdmin, globalSearchTerm
       </div>
 
       {/* Pagination - Solo cuando no hay filtro activo */}
-      {!isLoading && displayProducts.length > productsPerPage && !globalSearchTerm && (
+      {!isLoading && displayProducts.length > productsPerPage && (
         <div className="flex items-center justify-center mt-12 sm:mt-16 space-x-2 sm:space-x-4 px-4">
           {/* Botón Anterior */}
           <button

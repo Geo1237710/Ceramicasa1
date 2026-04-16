@@ -6,6 +6,13 @@ type Product = Database['public']['Tables']['products']['Row'];
 type ProductInsert = Database['public']['Tables']['products']['Insert'];
 type ProductUpdate = Database['public']['Tables']['products']['Update'];
 
+export interface SearchFilters {
+  brandId: string | null;
+  medida: string | null;
+  precioMin: number | null;
+  precioMax: number | null;
+}
+
 /**
  * Crea un nuevo producto
  */
@@ -648,4 +655,84 @@ export async function bulkCreateProducts(
 
   console.log('Bulk create results:', { success: success.length, errors: errors.length });
   return { success, errors };
+}
+
+export async function getDistinctMedidas(): Promise<string[]> {
+  try {
+    const { data, error } = await supabase
+      .from('products')
+      .select('medida')
+      .eq('activo', true)
+      .not('medida', 'is', null)
+      .neq('medida', '');
+
+    if (error || !data) return [];
+
+    const unique = [...new Set(data.map(p => p.medida).filter(Boolean) as string[])];
+    return unique.sort((a, b) => {
+      const numA = parseFloat(a);
+      const numB = parseFloat(b);
+      if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
+      return a.localeCompare(b);
+    });
+  } catch {
+    return [];
+  }
+}
+
+function applyClientFilters(products: any[], filters: SearchFilters): any[] {
+  return products.filter(p => {
+    if (filters.brandId && p.marca_id !== filters.brandId) return false;
+    if (filters.medida && p.medida !== filters.medida) return false;
+    if (filters.precioMin != null && (p.precio ?? 0) < filters.precioMin) return false;
+    if (filters.precioMax != null && (p.precio ?? 0) > filters.precioMax) return false;
+    return true;
+  });
+}
+
+export async function searchProductsFiltered(
+  searchTerm: string,
+  filters: SearchFilters,
+  limit: number = 50
+): Promise<Array<Product & { brand_name?: string }>> {
+  const hasText = searchTerm.trim().length >= 2;
+  const hasFilters = !!(filters.brandId || filters.medida || filters.precioMin != null || filters.precioMax != null);
+
+  if (!hasText && !hasFilters) return [];
+
+  try {
+    if (hasText) {
+      const normalizedTerm = normalizeSearchTermForQuery(searchTerm);
+      if (normalizedTerm.length < 2) return [];
+
+      const { data, error } = await supabase.rpc('search_products', {
+        search_term: normalizedTerm,
+        result_limit: hasFilters ? 200 : limit
+      });
+
+      if (error || !data) return [];
+      return hasFilters ? applyClientFilters(data, filters).slice(0, limit) : data.slice(0, limit);
+    }
+
+    let query = supabase
+      .from('products')
+      .select('*, brands!inner(id, name, is_active)')
+      .eq('activo', true)
+      .eq('brands.is_active', true);
+
+    if (filters.brandId) query = query.eq('marca_id', filters.brandId);
+    if (filters.medida) query = query.eq('medida', filters.medida);
+    if (filters.precioMin != null) query = query.gte('precio', filters.precioMin);
+    if (filters.precioMax != null) query = query.lte('precio', filters.precioMax);
+
+    const { data, error } = await query.order('nombre').limit(limit);
+    if (error || !data) return [];
+
+    return data.map((item: any) => {
+      const { brands: brandData, ...rest } = item;
+      return { ...rest, brand_name: brandData?.name };
+    });
+  } catch {
+    return [];
+  }
 }

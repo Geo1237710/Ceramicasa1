@@ -9,12 +9,9 @@ import { getBrandsWithProductCount, createBrand, updateBrand, deleteBrandPermane
 
 interface BrandCatalogProps {
   isAdmin: boolean;
-  globalSearchTerm: string;
-  globalSearchResults: any[];
-  onProductSelect: (product: any, brandName?: string) => void;
 }
 
-const BrandCatalog: React.FC<BrandCatalogProps> = ({ isAdmin, globalSearchTerm, globalSearchResults, onProductSelect }) => {
+const BrandCatalog: React.FC<BrandCatalogProps> = ({ isAdmin }) => {
   const navigate = useNavigate();
   const [isAddBrandModalOpen, setIsAddBrandModalOpen] = useState(false);
   const [isMassPriceUpdateModalOpen, setIsMassPriceUpdateModalOpen] = useState(false);
@@ -22,13 +19,6 @@ const BrandCatalog: React.FC<BrandCatalogProps> = ({ isAdmin, globalSearchTerm, 
   const [editingBrand, setEditingBrand] = useState<any>(null);
   const [brands, setBrands] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-
-  const filteredGlobalProducts = React.useMemo(() => {
-    if (!globalSearchTerm.trim() || globalSearchResults.length === 0) {
-      return [];
-    }
-    return globalSearchResults;
-  }, [globalSearchTerm, globalSearchResults]);
 
   React.useEffect(() => {
     const loadBrands = async () => {
